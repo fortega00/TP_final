@@ -13,7 +13,7 @@ localización ocupa casi toda la sección y el resto del sistema se resume en un
 apartado.
 
 \paragraph{Datos de entrada.} Los mismos de la parte A, el scan del LIDAR a
-7,4 Hz y la odometría de las ruedas, más el mapa del laboratorio y dos tópicos
+7,3 Hz y la odometría de las ruedas, más el mapa del laboratorio y dos tópicos
 de RViz, \code{/initialpose} con la pose aproximada de partida y
 \code{/goal\_pose} con el objetivo. Para medir usamos tres grabaciones que se
 repiten sin ROS con el mismo código del nodo. La primera es el café en Gazebo,
@@ -52,7 +52,7 @@ el mapa se lee con el mismo modelo que lo construyó.
 A diferencia del SLAM, acá el mapa es uno solo y no cambia. Las partículas no
 llevan grilla propia y la distancia de cada celda a la pared más cercana se
 calcula una vez, lo que permite pesar las 1000 partículas juntas en unos 7 ms
-por actualización, contra los 135 ms que tarda en llegar un scan nuevo. Sobre
+por actualización, contra los 137 ms que tarda en llegar un scan nuevo. Sobre
 el recorrido que construyó el mapa la localización queda a 4,0 cm RMS de la
 trayectoria del SLAM, con un máximo de 12 cm, y sobre el otro recorrido a
 5,1 cm con un máximo de 13 cm. En la simulación, contra la pose real, el error

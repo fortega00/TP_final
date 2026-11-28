@@ -30,7 +30,7 @@ plt.rcParams.update({'font.size': 13, 'axes.titlesize': 14, 'axes.labelsize': 13
                      'legend.fontsize': 12, 'savefig.dpi': 200, 'savefig.bbox': 'tight'})
 
 ROWS = json.loads((DATA / 'resumen_b.json').read_text())['corridas']
-SCAN_PERIOD_MS = {'cafe': 200, 'lab': 135}
+SCAN_PERIOD_MS = {'cafe': 200, 'lab': 137}
 SPEED = {'cafe': 0.30, 'lab': 0.37}  # velocidad mediana de cada grabación, m/s
 
 
