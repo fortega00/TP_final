@@ -45,7 +45,7 @@ class LocalizationConfig:
     burst_jitter_xy: float = 0.03
     burst_jitter_yaw: float = 0.02
     # Inyección de partículas al azar (MCL aumentado).
-    injection_enabled: bool = True
+    injection_enabled: bool = False
     injection_alpha_slow: float = 0.001
     injection_alpha_fast: float = 0.1
     injection_max_fraction: float = 0.2

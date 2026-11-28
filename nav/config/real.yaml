@@ -33,7 +33,8 @@ localization:
   burst_stable_yaw: 0.01
   burst_jitter_xy: 0.03
   burst_jitter_yaw: 0.02
-  injection_enabled: true
+  # Apagada: no ayuda con un click malo y con un mapa incompleto pierde al robot (docs/decisiones/019).
+  injection_enabled: false
   injection_alpha_slow: 0.001
   injection_alpha_fast: 0.1
   injection_max_fraction: 0.2

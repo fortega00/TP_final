@@ -56,7 +56,7 @@ por actualización, contra los 137 ms que tarda en llegar un scan nuevo. Sobre
 el recorrido que construyó el mapa la localización queda a 4,0 cm RMS de la
 trayectoria del SLAM, con un máximo de 12 cm, y sobre el otro recorrido a
 5,1 cm con un máximo de 13 cm. En la simulación, contra la pose real, el error
-es de 8,2 cm RMS y 0,5\textdegree. La odometría sola, en esos mismos
+es de 8,3 cm RMS y 0,5\textdegree. La odometría sola, en esos mismos
 recorridos, termina a 2,0 m de la referencia en el laboratorio y a 7,6 m en la
 simulación, donde la deriva está exagerada a propósito.
 
@@ -93,11 +93,11 @@ cuentan como explicados, siempre que el mapa fijo siga explicando al menos la
 mitad del scan, para que un obstáculo grande no se confunda con estar perdido.
 
 Los dos cambios que descartamos son el \emph{scan matching} sobre la
-odometría, que acá baja el error entre 0,1 y 0,4 cm y duplica el tiempo, y la
+odometría, que acá baja el error entre 0,2 y 0,5 cm y duplica el tiempo, y la
 inyección de partículas al azar del MCL aumentado, pensada para recuperarse de
 un click malo. La inyección no cambió ningún resultado de la
 figura~\ref{fig:b_click} ni el error en marcha, y con un mapa incompleto hace
-daño, como mostramos en la pregunta 4.
+daño, como mostramos en la pregunta 4, así que quedó apagada.
 
 \subsection{Dificultades de desarrollo}
 
@@ -208,8 +208,8 @@ los clicks, que usan tres semillas en seis lugares del recorrido.
 
 Con el robot ya ubicado, muy poco. La figura~\ref{fig:b_sensibilidad} muestra
 22 cambios de un parámetro y ninguno pierde al robot. En el laboratorio la
-distancia al SLAM se mueve entre 3,7 y 5,4 cm, y en la simulación el error va
-de 7,4 a 12,0 cm. Los cambios que más pesan son extremos. Un modelo de sensor
+distancia al SLAM se mueve entre 3,7 y 5,5 cm, y en la simulación el error va
+de 7,2 a 12,1 cm. Los cambios que más pesan son extremos. Un modelo de sensor
 con 60 cm de desvío, cuatro veces el usado, deja de distinguir poses cercanas.
 Un ruido de movimiento diez veces menor deja a la nube sin ancho para seguir
 la deriva de la odometría. Y con 8 rayos por scan en lugar de 60 hay poca
@@ -218,8 +218,8 @@ medición.
 El motivo es que el LIDAR ve 360\textdegree{} y cada scan alcanza por sí solo
 para ubicar al robot, así que el filtro corrige en cada paso y depende poco
 del modelo de movimiento y del detalle del modelo de sensor. Tampoco importa
-la cantidad de partículas, porque con 30 en lugar de 1000 el error sube 1 cm
-en la simulación y 0,5 cm en el laboratorio.
+la cantidad de partículas, porque con 30 en lugar de 1000 el error sube menos
+de medio centímetro.
 
 Donde sí importan las partículas es en el click inicial, cuando la nube
 tiene que cubrir el error del usuario. Con clicks de hasta 1 m y
@@ -262,8 +262,8 @@ aceptó.
 La simulación es más difícil. El café tiene pasillos largos y columnas
 repetidas, y 71 de 540 clicks se aceptaron en una pose falsa, casi siempre
 corrida cerca de 1 m a lo largo de un pasillo, que en la mayoría de los casos
-explica el 96 \% del scan. De esos, 33 se corrigieron solos al
-andar y 38 se detectaron en marcha. El umbral del click no se puede bajar para
+explica el 96 \% del scan. De esos, 34 se corrigieron solos al
+andar y 37 se detectaron en marcha. El umbral del click no se puede bajar para
 atraparlos, porque un click correcto del laboratorio llega a dejar un 9 \% del
 scan sin explicar.
 
@@ -285,12 +285,13 @@ no hay nada conocido, con el tercio izquierdo del mapa borrado, el filtro
 llega bien hasta el borde y se pierde al entrar, con metros de error.
 
 Este experimento mostró además un defecto de la inyección de partículas al
-azar. Con las mesas borradas y la inyección activa el filtro se pierde en las
-cinco semillas, con 5,5 m de error RMS, y sin ella queda a 5,3 cm. La
+azar, que hasta entonces teníamos activa. Con las mesas borradas y la
+inyección activa el filtro se pierde en las cinco semillas, con 5,5 m de
+error RMS, y sin ella queda en los 5,3 cm de antes. La
 inyección reacciona a que el scan encaja peor, llena el mapa de partículas al
 azar y alguna cae en un falso encaje que le gana a la pose correcta. Con el
-mapa completo no cambia nada, así que quedó activa en las corridas del robot
-sin que se notara.
+mapa completo no cambia nada, así que estuvo activa en las corridas del robot
+sin que se notara. Después de este experimento la apagamos.
 
 \subsubsection*{5. \textquestiondown{}Qué fuente de información resulta más importante para la localización: la odometría o las mediciones del sensor? \textquestiondown{}Cómo cambia esto dependiendo de la situación?}
 
@@ -302,11 +303,11 @@ no cambia el resultado.
 La odometría pasa a importar cuando el LIDAR informa poco
 (figura~\ref{fig:b_condiciones}). Con el campo de visión recortado a
 45\textdegree{} la distancia al SLAM sube de 4,0 a 6,7 cm, y con el alcance
-recortado a 2 m sube a 6,0 cm. En la simulación, que es un ambiente más grande
+recortado a 2 m sube a 5,9 cm. En la simulación, que es un ambiente más grande
 y con menos detalle, el filtro se pierde con 20\textdegree{} de campo, y con
-4 m de alcance llega un momento en que ningún rayo de los 60 que usa devuelve
-una medición y el filtro se detiene con un error. En esas situaciones la pose
-se sostiene con las ruedas hasta que vuelve a haber algo que ver. En el
+2 m de alcance ni siquiera arranca, porque desde la partida ningún rayo llega
+a una pared. Cuando un scan queda así, sin nada que medir, el filtro lo saltea
+y la pose avanza solo con las ruedas hasta que vuelve a haber algo que ver. En el
 laboratorio el LIDAR real ya pierde un cuarto de sus rayos, que no vuelven por
 el vidrio y las superficies oscuras.
 
@@ -315,7 +316,7 @@ el vidrio y las superficies oscuras.
 Dentro de lo que el robot puede hacer, no la afecta. Usar un scan de cada $k$
 equivale a ir $k$ veces más rápido con el mismo LIDAR, y el error no cambia
 hasta $k = 16$, que serían unos 5 m/s (figura~\ref{fig:b_condiciones}). En la
-simulación recién sube con $k = 32$, de 8,2 a 9,7 cm, y se duplica con
+simulación recién sube con $k = 32$, de 8,3 a 9,3 cm, y llega a 14,7 cm con
 $k = 64$, cuando el robot avanza varios metros entre dos scans. El robot
 navega a 0,2 m/s.
 
@@ -335,12 +336,12 @@ pose, y la forma en que pasa depende del tipo de error
 de la pared de arriba corrido 20 cm la pose se aparta 13 cm cuando el robot
 pasa junto a esa pared y 5,5 cm en el resto del recorrido, porque las demás
 paredes siguen bien y la pose queda en un compromiso entre todas. Con la pared
-corrida 40 cm son 28 y 7 cm.
+corrida 40 cm son 28 y 7,5 cm.
 
 Un error global se propaga entero. Con el mapa estirado un 2 \% la distancia a
 la referencia es de 13 cm RMS, y con un 5 \% de 31 cm, y crece con la
 distancia a la partida. El filtro no lo nota. En esas corridas la fracción del
-scan sin explicar llegó como máximo al 7 y al 21 \%, debajo del umbral de
+scan sin explicar llegó como máximo al 8 y al 21 \%, debajo del umbral de
 \code{LOST}, así que el robot navega convencido de una
 pose que es correcta en el mapa y equivocada en el mundo.
 
@@ -357,7 +358,7 @@ navegador en el robot.
 Probamos una tercera medida que no necesita referencia, la distancia media de
 los puntos del scan a las paredes del mapa desde la pose estimada, y la
 descartamos como medida de exactitud. Con el filtro ya ubicado no sigue al
-error, con una correlación de 0,01 en la simulación y de 0,33 en el
+error, con una correlación de 0,04 en la simulación y de 0,34 en el
 laboratorio. Mide cuánto se parece el mapa a lo que ve el LIDAR, no dónde
 está el robot. Su versión en forma de fracción sí sirve para lo que la
 usamos, que es separar ubicado de perdido.
@@ -365,8 +366,8 @@ usamos, que es separar ubicado de perdido.
 \subsubsection*{9. \textquestiondown{}Qué ocurre si se aumenta o disminuye la frecuencia con la que se actualiza la estimación de posición?}
 
 En un rango amplio, nada (figura~\ref{fig:b_condiciones}). Actualizando cada
-2 cm o cada 1,28 m de avance el error de la simulación queda entre 8,0 y
-8,3 cm y la distancia al SLAM en el laboratorio entre 3,8 y 4,1 cm. Entre dos
+2 cm o cada 1,28 m de avance el error de la simulación queda entre 7,9 y
+8,3 cm y la distancia al SLAM en el laboratorio entre 3,9 y 4,1 cm. Entre dos
 actualizaciones la pose avanza con la odometría, que en 1 m deriva pocos
 centímetros, y un solo scan alcanza para corregirla.
 
@@ -380,7 +381,7 @@ que a 0,2 m/s son entre dos y tres actualizaciones por segundo.
 
 Sí, y lo probamos. Sobre el mismo tramo de la simulación, con el mapa del
 café que entrega la cátedra, hecho con otro SLAM, el error es de 11,5 cm RMS,
-y con el mapa de nuestro SLAM es de 5,7 cm. La diferencia es un corrimiento
+y con el mapa de nuestro SLAM es de 5,8 cm. La diferencia es un corrimiento
 estable entre el mapa de la cátedra y el mundo simulado, no un problema del
 filtro.
 
@@ -421,8 +422,8 @@ llegaba a 1,1 Hz en lugar de 7.
     & Simulación & Laboratorio \\
     \midrule
     Recorrido [m] & 55 & 57 \\
-    Error RMS [cm] & 8,2 & 4,0 \\
-    Error máximo [cm] & 17 & 12 \\
+    Error RMS [cm] & 8,3 & 4,0 \\
+    Error máximo [cm] & 19 & 12 \\
     Scan a pared [cm] & 0,1 & 1,2 \\
     Rayos sin retorno [\%] & 24 & 27 \\
     Odometría sola, final [m] & 7,6 & 2,0 \\
@@ -437,7 +438,7 @@ El mapa es el piso del error, porque el filtro no puede ubicarse mejor de lo
 que el mapa representa al mundo. Lo medimos de dos formas
 (tabla~\ref{tab:b_calidad}). En la simulación localizamos sobre los seis mapas
 que nuestro SLAM hizo del café con distintas semillas. El error de la
-localización va de 8,2 a 16,2 cm según el mapa, cuando sobre un mismo mapa
+localización va de 8,3 a 16,2 cm según el mapa, cuando sobre un mismo mapa
 ningún parámetro del filtro lo movía más de 4 cm. Los mapas peores tienden a
 dar más error, aunque no en proporción, porque importa dónde está deformado el
 mapa y no solo cuánto.
@@ -461,11 +462,11 @@ de la referencia.
     \toprule
     Mapa & Error RMS [cm] \\
     \midrule
-    SLAM con 7,1 cm de error & 8,2 \\
+    SLAM con 7,1 cm de error & 8,3 \\
     SLAM con 11,0 cm & 10,9 \\
     SLAM con 13,3 cm & 10,6 \\
-    SLAM con 16,9 cm & 12,5 \\
-    SLAM con 17,3 cm & 8,6 \\
+    SLAM con 16,9 cm & 12,6 \\
+    SLAM con 17,3 cm & 8,7 \\
     SLAM con 17,5 cm & 16,2 \\
     \midrule
     Mapa final del laboratorio & 4,0 \\
@@ -474,7 +475,7 @@ de la referencia.
     Paredes 20 cm más gruesas & 8,9 \\
     Mitad de las celdas ocupadas & 3,8 \\
     Una décima parte & 5,9 \\
-    Hecho sin \emph{scan matching} & 62,5 \\
+    Hecho sin \emph{scan matching} & 62,6 \\
     \bottomrule
   \end{tabular}
 \end{table}

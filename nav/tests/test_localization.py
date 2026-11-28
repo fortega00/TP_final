@@ -183,9 +183,27 @@ class LocalizationTests(unittest.TestCase):
             mcl.process(room_scan(elsewhere, stamp=i + 1.0), odom)
         return mcl.diagnostics["injected_particles"]
 
+    def test_scan_without_valid_subsampled_beams_is_skipped(self):
+        # El filtro pesa con 60 rayos de los 360. Si el único rayo dentro del alcance
+        # útil no cae en esa submuestra, el scan se descarta como inválido, sin fallar.
+        truth = Pose2D(0.0, 0.0, 0.0)
+        mcl = self.filter()
+        mcl.initialize(truth, std_xy=0.05, std_yaw=0.02)
+        mcl.process(room_scan(truth), Pose2D())
+        scan = room_scan(truth, stamp=1.0)
+        ranges = np.full(len(scan.ranges), 20.0)  # lecturas válidas, más allá del alcance útil
+        ranges[2] = scan.ranges[2]                # entra en el chequeo de 180 rayos, no en los 60
+        sparse = Scan(ranges, scan.angle_min, scan.angle_increment, scan.range_min,
+                      30.0, scan.stamp, scan.sensor_pose)
+        self.assertFalse(mcl.process(sparse, Pose2D(0.2, 0.0, 0.0)))
+        self.assertEqual(mcl.diagnostics["invalid_scans"], 1)
+
     def test_injection_reacts_when_the_scan_stops_matching(self):
-        self.assertGreater(self.kidnap(), 0)
+        self.assertGreater(self.kidnap(injection_enabled=True), 0)
         self.assertEqual(self.kidnap(injection_enabled=False), 0)
+
+    def test_injection_is_off_by_default(self):
+        self.assertEqual(self.kidnap(), 0)
 
     def test_lost_when_the_estimate_does_not_explain_the_scan(self):
         # Una nube cerrada en una pose equivocada (acá, girada 90 grados) pasa por

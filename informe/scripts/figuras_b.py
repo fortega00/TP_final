@@ -59,7 +59,7 @@ SENSITIVITY = [
     ('ruido_x4', 'ruido × 4'), ('ruido_x16', 'ruido × 16'), None,
     ('z_rand_001', 'peso uniforme 1 %'), ('z_rand_030', 'peso uniforme 30 % (usado: 5 %)'),
     ('ess_02', 'remuestreo con ESS < 20 %'), ('ess_09', 'remuestreo con ESS < 90 % (usado: 50 %)'),
-    ('sin_inyeccion', 'sin inyección al azar'), ('scan_matching', 'con scan matching'),
+    ('con_inyeccion', 'con inyección al azar'), ('scan_matching', 'con scan matching'),
 ]
 
 
@@ -171,9 +171,8 @@ def figure_map_errors():
     reference = np.load(DATA / 'experimentos_a/base/seed_7/trajectory.npy')
     panels = [('mapa_error__lab__pared_40', 'pared_40', 'Pared de arriba corrida 40 cm'),
               ('mapa_error__lab__escala_105', 'escala_105', 'Mapa estirado 5 %'),
-              ('zona__lab__sin_mesas_sin_inyeccion', 'sin_mesas', 'Mesas del centro borradas\n(sin inyección al azar)'),
-              ('zona__lab__sin_zona_izquierda_sin_inyeccion', 'sin_zona_izquierda',
-               'Tercio izquierdo borrado\n(sin inyección al azar)')]
+              ('zona__lab__sin_mesas', 'sin_mesas', 'Mesas del centro borradas'),
+              ('zona__lab__sin_zona_izquierda', 'sin_zona_izquierda', 'Tercio izquierdo borrado')]
     fig, axes = plt.subplots(1, 4, figsize=(18, 5.9))
     for ax, (key, map_name, title) in zip(axes, panels):
         show_map(ax, MAPS / f'{map_name}.yaml')
@@ -246,7 +245,7 @@ def figure_conditions():
     axes[3].set_xticks([2, 4, 8])
     axes[3].set_xticklabels(['2', '4', '8'])
     axes[3].set_xlabel('alcance del lidar [m]')
-    axes[3].set_title('Lidar con menos alcance\n(simulación: falla con 4 m o menos)')
+    axes[3].set_title('Lidar con menos alcance\n(simulación con 2 m: no ve ninguna pared)')
     fig.tight_layout()
     fig.savefig(FIGURES / 'b_condiciones.png')
     plt.close(fig)

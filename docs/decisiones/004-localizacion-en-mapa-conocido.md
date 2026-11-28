@@ -25,7 +25,7 @@ Como el mapa es uno solo y no cambia, las partículas son un arreglo `(N, 3)` y 
 | Remuestreo solo con ESS bajo | No destruir hipótesis sin necesidad | Adoptada |
 | Compuerta de movimiento | Con el robot quieto, scans repetidos vuelven al filtro demasiado seguro | Adoptada |
 | Ráfaga inicial con el robot quieto | La compuerta impide converger justo después del click | Adoptada |
-| Inyección de partículas al azar (MCL aumentado) | Recuperarse de un click malo | Implementada, sin beneficio medido todavía |
+| Inyección de partículas al azar (MCL aumentado) | Recuperarse de un click malo | Apagada el 2026-11-28: sin beneficio y pierde al robot con un mapa incompleto ([019](019-inyeccion-de-particulas-apagada.md)) |
 | Corregir el incremento de odometría con scan matching | Converger con menos ruido | Implementada detrás de `scan_match.enabled`, sin beneficio medido todavía |
 | Cantidad de partículas adaptativa (KLD) | Menos cómputo | Descartada, el filtro ya es barato |
 

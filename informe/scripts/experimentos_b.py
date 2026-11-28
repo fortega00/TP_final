@@ -226,14 +226,13 @@ def run(job):
         except ValueError as error:  # todas las partículas salieron del mapa, o el scan quedó vacío
             failure = str(error)
             break
-        except TypeError:
-            # El filtro revisa que el scan tenga retornos válidos con todos los rayos, pero pesa
-            # con una submuestra. Si ninguno de la submuestra es válido, `process` falla.
-            failure = 'No valid return among the subsampled beams'
-            break
         if updated:
             update_seconds.append(mcl.diagnostics['update_seconds'])
-            record(i)
+            try:
+                record(i)
+            except ValueError as error:  # el scan completo no tiene ningún retorno dentro del alcance
+                failure = str(error)
+                break
     result = dict(job=job, burst_converged=bool(burst_converged),
                   burst_iterations=mcl.diagnostics['burst_iterations'], burst_seconds=burst_seconds,
                   click_rejected=rejected, failure=failure, updates=len(update_seconds),
@@ -277,7 +276,7 @@ def build_jobs(maps):
         sensitivity[f'z_rand_{int(100 * z):03d}'] = {'set': {'sensor.z_rand': z, 'sensor.z_hit': 1 - z}}
     for e in (0.2, 0.9):
         sensitivity[f'ess_{int(10 * e):02d}'] = {'set': {'localization.resample_ess_ratio': e}}
-    sensitivity['sin_inyeccion'] = {'set': {'localization.injection_enabled': False}}
+    sensitivity['con_inyeccion'] = {'set': {'localization.injection_enabled': True}}
     sensitivity['scan_matching'] = {'set': {'scan_match.enabled': True}}
     jobs += variants('sensibilidad', all_three, sensitivity)
     for dataset in all_three:
@@ -299,8 +298,8 @@ def build_jobs(maps):
                         first=int(first), last=int(min(first + scans_ahead, count)),
                         click=(distance, yaw))
         jobs += variants('click', (dataset,), clicks, seeds=(1, 2, 3))
-        jobs += variants('click_sin_inyeccion', (dataset,), {
-            name: dict(fields, set={'localization.injection_enabled': False})
+        jobs += variants('click_con_inyeccion', (dataset,), {
+            name: dict(fields, set={'localization.injection_enabled': True})
             for name, fields in clicks.items() if '_d20_' in name or '_d30_' in name}, seeds=(1, 2, 3))
         # con menos partículas la nube inicial cubre peor el error del click
         for particles in (100, 300):
@@ -313,9 +312,9 @@ def build_jobs(maps):
     # Zona mal representada en el mapa (pregunta 4).
     jobs += variants('zona', ('lab',), {name: {'map': str(maps[name])} for name in
                                         ('sin_mesas', 'sin_zona_izquierda', 'cajas_10', 'cajas_40')})
-    # los mismos mapas sin la inyección de partículas al azar
+    # los mismos mapas con la inyección de partículas al azar, que quedó apagada (decisión 019)
     jobs += variants('zona', ('lab',), {
-        f'{name}_sin_inyeccion': {'map': str(maps[name]), 'set': {'localization.injection_enabled': False}}
+        f'{name}_con_inyeccion': {'map': str(maps[name]), 'set': {'localization.injection_enabled': True}}
         for name in ('sin_mesas', 'sin_zona_izquierda')})
 
     # Odometría contra sensor (pregunta 5): campo de visión y alcance del lidar reducidos.
