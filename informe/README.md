@@ -52,6 +52,15 @@ python informe/scripts/etapas_a.py                          # error en simulaci�
 PYTHONPATH=slam:nav python informe/scripts/localizacion_a.py  # localización de la parte B sobre el mapa final
 PYTHONPATH=slam:nav python informe/scripts/figuras_a.py     # escribe figuras/a_*.png
 python informe/scripts/medidas_aula.py                      # plano de medidas con cinta
+
+# Parte B: unas 2750 corridas de la localización, cerca de 5 minutos con 9 procesos
+PYTHONPATH=slam:nav python informe/scripts/experimentos_b.py --workers 9
+PYTHONPATH=slam:nav python informe/scripts/analisis_b.py    # escribe datos/{resumen_b,clicks_b}.json y series_b.npz
+PYTHONPATH=slam:nav python informe/scripts/navegacion_b.py  # planificador y logs del robot, datos/navegacion_b.json
+python informe/scripts/figuras_b.py                         # escribe figuras/b_*.png
+
+# Parte C
+PYTHONPATH=slam:nav:mission python informe/scripts/figuras_c.py  # escribe figuras/c_*.png
 ```
 
 Las corridas quedan en `datos/experimentos_a/`, que no se sube a git por tamaño.
