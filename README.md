@@ -6,7 +6,7 @@ Trabajo final de Principios de la Robótica Autónoma (I-402), con un Yahboom Ro
 |---|---|---|---|
 | A | Construir el mapa y estimar la pose (SLAM) | `slam/` | Implementada. Mapa del aula hecho con el robot real el 16/11, sin medidas con cinta |
 | B | Localizarse en el mapa, planificar y navegar | `nav/` | Localización y navegación a un objetivo probadas en el simulador. Con evasión de obstáculos no mapeados. Falta correrla en el robot real |
-| C | Explorar y buscar conos rojos con la cámara | `mission/` | Sin empezar |
+| C | Explorar y buscar conos rojos con la cámara | `mission/` | Implementada. Probada en Gazebo (cuatro escenarios) y en el robot real (dos corridas el 25/11, con video) |
 
 ## Organización
 
@@ -22,6 +22,11 @@ slam/                 paquete ROS de la etapa A
   tests/              tests del core
   scripts/            replay de bags, experimentos, utilidades
   artifacts/          resultados guardados de las corridas
+nav/                  paquete ROS de la etapa B, con la misma separación core/ros
+mission/              paquete ROS de la etapa C, con la misma separación core/ros
+  scripts/            generador de mundos de Gazebo, plan de exploración, prueba de la visión sobre un bag
+  worlds/             escenarios de Gazebo
+sesiones/             mapas, bags y logs de las visitas al laboratorio
 docs/                 guías, decisiones e informe
 consignas/            los tres PDF de la materia
 ```
@@ -44,6 +49,13 @@ cd nav
 PYTHONPATH=../slam:. python3 -m unittest discover -s tests
 ```
 
+Etapa C, desde `mission/` (importa `slam` y `nav`; necesita además OpenCV):
+
+```bash
+cd mission
+PYTHONPATH=../slam:../nav:. python3 -m unittest discover -s tests
+```
+
 ## Con ROS
 
 Enlazar la carpeta `slam/` dentro de `src/` de un workspace y compilar:
@@ -59,6 +71,7 @@ ros2 launch slam slam.launch.py mode:=toy
 
 - [Guía de ejecución](docs/guia_ejecucion.md): instalación y launch para cada modo de la etapa A.
 - [Guía de la etapa B](docs/guia_etapa_b.md): cómo correr la localización y la navegación, y cómo analizar un bag.
+- [Guía de la etapa C](docs/guia_etapa_c.md): cómo correr la misión en Gazebo y en el robot real, y cómo probar la visión sobre un bag.
 - [Parámetros](docs/parametros.md): qué hace cada uno y cómo ajustarlos.
 - [Arquitectura](docs/architecture.md): módulos, máquina de estados y puntos de extensión.
 - [Decisiones](docs/decisiones/): alternativas y datos de cada decisión de diseño.
