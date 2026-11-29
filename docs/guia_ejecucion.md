@@ -390,10 +390,12 @@ Adaptar nombres al sistema y verificar que `/tf_static` quedó registrado. El pr
 Primero ejecutar los drivers, la odometría y la publicación del URDF según el setup del RosMaster. Con `/scan`, `/odom` y TF comprobados:
 
 ```bash
-ros2 launch slam slam.launch.py mode:=real scan_topic:=/scan odom_source:=topic odom_topic:=/odom base_frame:=base_link output_path:=/tmp/slam/aula rviz:=true
+ros2 launch slam slam.launch.py mode:=real scan_topic:=/scan odom_source:=topic \
+  odom_topic:=/odom base_frame:=base_footprint output_path:=/tmp/slam/aula rviz:=true \
+  config_file:=$PWD/config/parcial_bag_scan_match.yaml
 ```
 
-El modo real usa reloj de pared. Los equipos deben compartir una referencia temporal coherente; escaneos y odometría desfasados deforman las paredes aunque las transformaciones espaciales estén bien calibradas. Manejar el robot con el teleop ya validado y guardar el bag de la sesión para comparar configuraciones sobre las mismas lecturas.
+Es el comando usado en el laboratorio el 16/11. En ese robot la base es `base_footprint` (con `base_link` el nodo descarta todos los scans) y hace falta el perfil con el mapa de 48 × 40 m, porque el de `default.yaml` (16 × 16 m) no alcanza. El modo real usa reloj de pared. Los equipos deben compartir una referencia temporal coherente; escaneos y odometría desfasados deforman las paredes aunque las transformaciones espaciales estén bien calibradas. Manejar el robot con el teleop ya validado y guardar el bag de la sesión para comparar configuraciones sobre las mismas lecturas.
 
 ## 5. Guardar y controlar el mapeador
 
@@ -423,19 +425,14 @@ El diagnóstico informa scans integrados, omitidos por movimiento, rechazados po
 
 ## 8. Problemas frecuentes
 
-### Perfil real E16
+### Perfil real
 
-`config/parcial_bag_scan_match.yaml` adopta E16: 16 partículas,
-`prior_xy=0.05`, `sample_xy=0.005`, elegido tras comparar el bag del 16/11.
-Indicar ese archivo con `config_file` en los modos bag/real y resincronizar
-antes de relanzar. La [decisión 013](decisiones/013-perfil-real-e16.md) conserva
-los valores completos de la selección, la comparación y sus límites.
-El perfil mejora modestamente los residuos; ocho partículas resultaron más
-rápidas. P95 de E16 medido con Numba: 122 ms en el núcleo; pendiente ROS1×.
-Preparar/verificar Numba con los comandos de la sección siguiente.
-Las métricas archivadas preceden la compuerta solo por movimiento del PR #3.
-El YAML actual conserva N/prior/sample elegidos y elimina `max_interval`;
-todavía no se midieron esos resultados con el código actualizado.
+`config/parcial_bag_scan_match.yaml` es el perfil para bags y robot real: 8
+partículas, `prior_xy=0.05`, `sample_xy=0.01`, grilla de 48 × 40 m. Es la
+configuración que generó el mapa final del laboratorio. Indicar ese archivo con
+`config_file` en los modos bag/real y resincronizar antes de relanzar. Entre el
+18/11 y el 25/11 el archivo tuvo 16 partículas (E16); la
+[decisión 018](decisiones/018-perfil-real-8-particulas.md) explica por qué volvió a 8.
 
 ### Perfil Café D y aceleración numérica opcional
 

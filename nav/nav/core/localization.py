@@ -147,7 +147,9 @@ class MonteCarloLocalization:
         if self._last_odom is None:
             self._last_odom = odom_pose
             return False
-        if not prepare_scan(scan, self.config.sensor)[2].any():
+        # Mismo submuestreo que usa `_weigh`: un scan vale si alguno de esos rayos mide algo.
+        sensor = self.config.sensor
+        if not prepare_scan(scan, sensor, sensor.likelihood_beams)[2].any():
             self.diagnostics["invalid_scans"] += 1
             return False
         delta = self._last_odom.between(odom_pose)

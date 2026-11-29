@@ -1,0 +1,59 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+% ---------- idioma y fuentes ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\usepackage{microtype}
+
+% ---------- diseño ----------
+\usepackage[a4paper,margin=18mm,columnsep=7mm]{geometry}
+\usepackage{graphicx}
+\graphicspath{{figuras/}}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+
+% títulos más compactos
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.4ex plus .5ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.1ex plus .4ex}{0.5ex}
+\titlespacing*{\subsubsection}{0pt}{0.8ex plus .3ex}{0.3ex}
+
+% figuras: preferir arriba y permitir varias por página
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\raggedbottom
+
+% ---------- macros ----------
+% identificadores de código
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Trabajo Práctico Final: SLAM, Navegación y Exploración}
+\author{Iván Domínguez de Álzaga \quad Nazareno Gonella \quad Francisco Ortega\\[2pt]
+  \small I402 -- Principios de la Robótica Autónoma, Universidad de San Andrés}
+\date{2026}
+
+\begin{document}
+\maketitle
+
+\input{parte_a}
+\input{parte_b}
+\input{parte_c}
+
+\begin{thebibliography}{9}\small
+  \bibitem{thrun} S. Thrun, W. Burgard y D. Fox, \emph{Probabilistic Robotics}, MIT Press, 2005.
+  \bibitem{fastslam} M. Montemerlo, S. Thrun, D. Koller y B. Wegbreit, ``FastSLAM: a factored solution to the simultaneous localization and mapping problem'', \emph{AAAI}, 2002.
+  \bibitem{gmapping} G. Grisetti, C. Stachniss y W. Burgard, ``Improved techniques for grid mapping with Rao-Blackwellized particle filters'', \emph{IEEE Transactions on Robotics}, 23(1), 2007.
+\end{thebibliography}
+
+\end{document}

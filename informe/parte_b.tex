@@ -1,0 +1,483 @@
+% !TEX root = informe.tex
+% Parte B: localización y navegación.
+% Consigna: consignas/PRA_TPFinal_Parte_B.pdf, sección 2 (entregables).
+% Los números salen de informe/datos/{resumen_b,clicks_b,navegacion_b}.json, que generan
+% informe/scripts/{experimentos_b,analisis_b,navegacion_b}.py. Figuras: figuras_b.py.
+
+\section{Parte B: localización y navegación}
+
+En esta parte el robot se ubica en el mapa de la parte A y navega solo hasta
+el objetivo que se le marca en RViz. La consigna pide para el informe el método
+de localización, sus modificaciones y las dificultades, así que la
+localización ocupa casi toda la sección y el resto del sistema se resume en un
+apartado.
+
+\paragraph{Datos de entrada.} Los mismos de la parte A, el scan del LIDAR a
+7,3 Hz y la odometría de las ruedas, más el mapa del laboratorio y dos tópicos
+de RViz, \code{/initialpose} con la pose aproximada de partida y
+\code{/goal\_pose} con el objetivo. Para medir usamos tres grabaciones que se
+repiten sin ROS con el mismo código del nodo. La primera es el café en Gazebo,
+55 m de recorrido con odometría con deriva y la pose real del simulador, sobre
+el mapa que nuestro SLAM hizo de esa grabación. Las otras dos son los
+recorridos del laboratorio de la parte A, de 57 m cada uno, sobre el mapa
+final. En el laboratorio no hay pose real, así que ahí la referencia es la
+trayectoria del SLAM y lo que medimos es acuerdo entre los dos, no exactitud.
+
+% Figura ancha de la sección de preguntas, definida acá para que caiga en su página.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.94\textwidth]{b_click}
+  \caption{Resultado del click inicial según su error. Cada celda reúne 18
+    clicks, en seis lugares del recorrido y con tres semillas. \emph{Bien} es
+    quedar a menos de 30 cm y 15\textdegree{} de la referencia después de la
+    ráfaga. \emph{Rechazados} son los clicks que el nodo no acepta porque más
+    del 15 \% del scan queda lejos de las paredes del mapa. \emph{En pose
+    falsa} son los que acepta estando mal ubicado.}
+  \label{fig:b_click}
+\end{figure*}
+
+\subsection{Método elegido}
+
+Elegimos un filtro de partículas (MCL) con campo de verosimilitud. Cada
+partícula es una pose posible del robot y su peso mide qué tan cerca de las
+paredes del mapa caen los puntos del scan vistos desde esa pose. Lo preferimos
+a un EKF por dos motivos. El primero es que trabaja directo sobre la grilla de
+ocupación, mientras que un EKF necesita una medición de pose, es decir un
+\emph{scan matcher} adelante o \emph{landmarks} que el laboratorio no tiene.
+El segundo es que el click de RViz es impreciso y una nube de partículas cubre
+ese error con muchas hipótesis, mientras que un EKF tiene una sola. Además
+reusa el modelo de movimiento y el de sensor del SLAM de la parte A, así que
+el mapa se lee con el mismo modelo que lo construyó.
+
+A diferencia del SLAM, acá el mapa es uno solo y no cambia. Las partículas no
+llevan grilla propia y la distancia de cada celda a la pared más cercana se
+calcula una vez, lo que permite pesar las 1000 partículas juntas en unos 7 ms
+por actualización, contra los 137 ms que tarda en llegar un scan nuevo. Sobre
+el recorrido que construyó el mapa la localización queda a 4,0 cm RMS de la
+trayectoria del SLAM, con un máximo de 12 cm, y sobre el otro recorrido a
+5,1 cm con un máximo de 13 cm. En la simulación, contra la pose real, el error
+es de 8,3 cm RMS y 0,5\textdegree. La odometría sola, en esos mismos
+recorridos, termina a 2,0 m de la referencia en el laboratorio y a 7,6 m en la
+simulación, donde la deriva está exagerada a propósito.
+
+\subsection{Modificaciones al filtro básico}
+
+El filtro básico predice con la odometría, pesa con el scan y remuestrea en
+cada paso. Le hicimos cinco cambios y descartamos otros dos después de
+medirlos.
+
+El cambio más importante es una ráfaga inicial con el robot quieto. Después
+del click la nube es ancha, con los 0,5 m y 15\textdegree{} de desvío que
+manda RViz, y el robot no se mueve, así que el filtro normal no tendría con
+qué cerrarla. Como el LIDAR ve 360\textdegree, un solo scan alcanza para
+ubicarse. La ráfaga pesa la nube con ese scan, remuestrea y suma un ruido
+chico, y repite hasta que la nube mide menos de 10 cm y una iteración más
+mueve la estimación menos de 1 cm. En el robot tardó 2 iteraciones y 5 ms con
+un click bueno.
+
+El segundo cambio es una compuerta de movimiento. El filtro solo actualiza
+cuando el robot avanzó 8 cm o giró 0,06 rad, porque pesar varias veces el
+mismo scan cuenta la misma evidencia de nuevo y vuelve a la nube demasiado
+segura. El tercero es remuestrear solo cuando el tamaño efectivo de muestra
+baja de la mitad, para no perder hipótesis sin necesidad.
+
+El cuarto cambio es revisar si la pose convergida es creíble. La nube también
+se cierra en una pose equivocada, y la dispersión sola no lo distingue. El nodo
+mide qué fracción de los puntos del scan cae a más de 20 cm de toda pared del
+mapa. Si pasa del 15 \% justo después del click, rechaza el click y pide otro.
+Si pasa del 25 \% en marcha, informa \code{LOST} y el robot frena. El umbral en
+marcha es más alto porque rodear una caja que no está en el mapa deja sin
+explicar hasta un 21 \% del scan con la pose correcta. El quinto cambio
+completa al anterior. Los obstáculos nuevos que el navegador ya confirmó
+cuentan como explicados, siempre que el mapa fijo siga explicando al menos la
+mitad del scan, para que un obstáculo grande no se confunda con estar perdido.
+
+Los dos cambios que descartamos son el \emph{scan matching} sobre la
+odometría, que acá baja el error entre 0,2 y 0,5 cm y duplica el tiempo, y la
+inyección de partículas al azar del MCL aumentado, pensada para recuperarse de
+un click malo. La inyección no cambió ningún resultado de la
+figura~\ref{fig:b_click} ni el error en marcha, y con un mapa incompleto hace
+daño, como mostramos en la pregunta 4, así que quedó apagada.
+
+\subsection{Dificultades de desarrollo}
+
+La primera dificultad fue que la ráfaga terminaba en la primera iteración. Con
+la nube ancha casi todo el peso cae en una sola partícula, la dispersión
+ponderada da cero y la nube parece convergida a varios centímetros de la pose
+real. Por eso la condición de salida incluye que la estimación ya no se mueva.
+
+La segunda fue descubrir que convergido no es lo mismo que bien ubicado. Con un
+click a 90\textdegree{} la nube se cierra en una pose falsa a metros de la
+real. De ahí salió la revisión de la fracción del scan sin explicar, que
+cambiamos una vez con datos. La primera versión usaba la distancia media de
+los puntos a las paredes, y en Gazebo declaraba \code{LOST} en 3 de 5
+corridas que solo estaban rodeando una caja, porque pocos rayos muy lejos de
+toda pared mueven mucho una media.
+
+La tercera fue la capa de obstáculos. La idea original era un mapa de costos
+vivo, donde el LIDAR agrega y también libera celdas. Antes de implementarlo lo
+medimos sobre los recorridos del laboratorio, donde no había ningún obstáculo
+nuevo, y el LIDAR borraba entre el 15 y el 38 \% de las celdas de pared,
+porque las paredes del mapa son gruesas y la pose tiene centímetros de error.
+Los obstáculos nuevos quedaron en una capa aparte y el mapa fijo no se toca.
+
+Otras dos aparecieron al integrar. La parada de seguridad frenaba contra las
+paredes del propio mapa y el robot no llegaba a objetivos cercanos a una
+pared, lo que resolvimos acortándola a 25 cm del centro del robot. Y si el
+LIDAR dejaba de llegar, el navegador seguía con el último comando, así que
+agregamos una vigilancia que frena al robot y descarta el objetivo cuando
+pasan 0,5 s sin un scan. En el robot esa vigilancia fue la que mostró que el
+wifi no daba abasto con la cámara, como contamos en la parte C.
+
+\subsection{Navegación}
+
+El planificador es A* sobre la grilla con ocho vecinos. Las celdas a menos de
+22 cm de un obstáculo son intransitables, y desde ahí hasta 50 cm pisar una
+celda cuesta más cuanto más cerca está de un obstáculo. Ese costo es el que
+cumple el pedido de no pasar cerca de los objetos cuando se puede. Lo medimos
+con 200 pares de inicio y objetivo al azar sobre el mapa del laboratorio. Con
+el costo el camino es un 11 \% más largo (8,3 m de mediana contra 7,5 m), pero
+su punto más cercano a un obstáculo pasa de 25 a 35 cm y la distancia media de
+51 a 80 cm. Planificar tarda 19 ms de mediana y 72 ms en el peor 5 \%, y corre
+en un hilo aparte para que el nodo siga atendiendo al LIDAR.
+
+El camino se sigue con \emph{pure pursuit}, con un giro en el lugar al empezar
+si el camino arranca hacia otro lado y otro al llegar para alcanzar el ángulo
+pedido. Los obstáculos que no están en el mapa se anotan en la capa aparte
+cuando el LIDAR los ve en tres scans seguidos. Si uno queda sobre el camino,
+el robot frena y planifica de nuevo con el mapa más la capa. Una máquina de
+diez estados ordena todo. Los principales son \code{LOCALIZING},
+\code{PLANNING}, \code{ALIGNING}, \code{FOLLOWING} y \code{FINAL\_ALIGN}, y
+hay tres de espera, \code{BLOCKED} por un obstáculo, \code{LOST} por la
+localización y \code{WAIT\_SCAN} por el sensor. Un objetivo nuevo en marcha
+reemplaza al anterior.
+
+En el robot esta parte corrió debajo de la misión de la parte C. En las dos
+corridas del laboratorio el navegador alcanzó 27 objetivos, con
+una mediana de 3 cm y un máximo de 10 cm entre su pose y el objetivo al
+detenerse, y nunca más de 2,8\textdegree{} de error de ángulo. Replanificó
+cinco veces por obstáculos que no estaban en el mapa y abandonó dos objetivos
+tapados por un cono después de esperar 15 s. La localización no informó
+\code{LOST} en ningún momento. Esos centímetros son respecto de la pose que
+estima el propio robot, porque no medimos la llegada con cinta.
+
+% Figuras anchas de las preguntas, definidas una sección antes.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{b_sensibilidad}
+  \caption{Sensibilidad de la localización a sus hiperparámetros. Cada fila
+    cambia un solo valor respecto de la configuración usada (primera fila, en
+    naranja). A la izquierda, el error contra la pose real en la simulación. En
+    el centro, la distancia a la trayectoria del SLAM en el laboratorio. A la
+    derecha, el tiempo de cada actualización. Ninguna configuración perdió al
+    robot.}
+  \label{fig:b_sensibilidad}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{b_condiciones}
+  \caption{Error de la localización al cambiar las condiciones, en la
+    simulación (contra la pose real) y en el laboratorio (contra el SLAM). La
+    línea es la mediana de cinco semillas y la banda va de la mejor a la peor.
+    La velocidad se simula usando un scan de cada $k$. El campo de visión y el
+    alcance se reducen descartando rayos del scan grabado.}
+  \label{fig:b_condiciones}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{b_mapa}
+  \caption{Localización sobre el recorrido real del laboratorio con el mapa
+    alterado a propósito. El color es la distancia a la trayectoria de
+    referencia, punteada. Una pared corrida tira de la pose solo cerca de esa
+    pared. Un mapa estirado la corre en proporción a la distancia a la
+    partida. Sin las mesas el filtro sigue bien ubicado con las paredes. Sin
+    paredes ni muebles en una zona, se pierde al entrar en ella.}
+  \label{fig:b_mapa}
+\end{figure*}
+
+\subsection{Preguntas}
+
+Para responder corrimos unas 2750 repeticiones de la localización sobre las
+grabaciones, cambiando una sola cosa por vez, ya sea un parámetro, el click
+inicial, los scans o el mapa. Cada caso se repite con cinco semillas, salvo
+los clicks, que usan tres semillas en seis lugares del recorrido.
+
+\subsubsection*{1. \textquestiondown{}Qué tan sensible a hiperparámetros es el método que eligieron? \textquestiondown{}Por qué?}
+
+Con el robot ya ubicado, muy poco. La figura~\ref{fig:b_sensibilidad} muestra
+22 cambios de un parámetro y ninguno pierde al robot. En el laboratorio la
+distancia al SLAM se mueve entre 3,7 y 5,5 cm, y en la simulación el error va
+de 7,2 a 12,1 cm. Los cambios que más pesan son extremos. Un modelo de sensor
+con 60 cm de desvío, cuatro veces el usado, deja de distinguir poses cercanas.
+Un ruido de movimiento diez veces menor deja a la nube sin ancho para seguir
+la deriva de la odometría. Y con 8 rayos por scan en lugar de 60 hay poca
+medición.
+
+El motivo es que el LIDAR ve 360\textdegree{} y cada scan alcanza por sí solo
+para ubicar al robot, así que el filtro corrige en cada paso y depende poco
+del modelo de movimiento y del detalle del modelo de sensor. Tampoco importa
+la cantidad de partículas, porque con 30 en lugar de 1000 el error sube menos
+de medio centímetro.
+
+Donde sí importan las partículas es en el click inicial, cuando la nube
+tiene que cubrir el error del usuario. Con clicks de hasta 1 m y
+45\textdegree{} de error, 1000 partículas dejan bien ubicado al robot en 160
+de 162 casos del laboratorio, 300 partículas en 154 y 100 en 144. Los otros
+parámetros sensibles son los dos umbrales de la fracción sin explicar, que
+discutimos en la pregunta 3.
+
+\subsubsection*{2. \textquestiondown{}Tuvieron que hacer un proceso de tuneo de parámetros?}
+
+Del filtro, casi no. Los parámetros del sensor y del movimiento son los del
+SLAM de la parte A, y la figura~\ref{fig:b_sensibilidad} muestra que no había
+nada que ganar ajustándolos. Elegimos 1000 partículas por el click y porque
+cuestan 7 ms, veinte veces menos que el tiempo entre scans.
+
+Lo que sí ajustamos con datos fue lo que rodea al filtro. El fin de la ráfaga
+salió del problema de la primera iteración. Los umbrales de 15 y 25 \%
+salieron de comparar corridas bien ubicadas, corridas perdidas y corridas
+rodeando una caja. Los parámetros de la capa de obstáculos salieron de contar
+falsas alarmas en los recorridos del laboratorio, donde no había nada nuevo.
+El criterio fue el error contra la pose real en la simulación y, en el
+laboratorio, la cantidad de falsas alarmas y de casos no detectados.
+
+\subsubsection*{3. \textquestiondown{}Qué tan importante es la estimación inicial de la posición del robot? \textquestiondown{}Qué ocurre si el filtro comienza con una posición inicial incorrecta?}
+
+Hasta 1 m y 45\textdegree{} de error casi no importa
+(figura~\ref{fig:b_click}). En ese rango la ráfaga deja al robot bien ubicado
+en 160 de 162 clicks del laboratorio y en 158 de 162 de la simulación, a 9 y
+6 cm de mediana de la referencia. Con más error la nube inicial ya no cubre la
+pose real y la ráfaga se cierra en otro lugar. A partir de 90\textdegree{}
+ningún click del laboratorio termina bien.
+
+Lo que ocurre entonces depende de la revisión del scan. En el laboratorio, de
+308 clicks que terminaron mal ubicados, 297 se rechazaron en el momento, 10
+se aceptaron y se detectaron como \code{LOST} en los 30 s siguientes de
+marcha, y uno quedó a 30 cm sin detectarse. En las dos corridas del robot el
+primer click se rechazó con 44 y 45 \% del scan sin explicar, y el segundo se
+aceptó.
+
+La simulación es más difícil. El café tiene pasillos largos y columnas
+repetidas, y 71 de 540 clicks se aceptaron en una pose falsa, casi siempre
+corrida cerca de 1 m a lo largo de un pasillo, que en la mayoría de los casos
+explica el 96 \% del scan. De esos, 34 se corrigieron solos al
+andar y 37 se detectaron en marcha. El umbral del click no se puede bajar para
+atraparlos, porque un click correcto del laboratorio llega a dejar un 9 \% del
+scan sin explicar.
+
+\subsubsection*{4. \textquestiondown{}Qué sucede con la localización cuando el robot se desplaza a una zona que no está correctamente representada en el mapa?}
+
+Depende de qué le falta al mapa, y lo probamos borrando partes del mapa del
+laboratorio y repitiendo el recorrido real (figura~\ref{fig:b_mapa}). Si el
+mapa tiene objetos que ya no están en la sala, no pasa nada. Agregamos 40
+cajas falsas al mapa y la distancia al SLAM siguió en 4,0 cm, porque el
+campo de verosimilitud solo pregunta si cada punto del scan cae cerca de algo
+del mapa y una celda ocupada que nadie ve no cuesta nada.
+
+Si en la sala hay objetos que el mapa no tiene, la pose aguanta mientras
+queden paredes a la vista. Con las dos filas de mesas del centro borradas del
+mapa la distancia al SLAM es de 5,3 cm, pero cerca del 30 \% del scan queda
+sin explicar y el nodo informa \code{LOST} en el 64 \% del recorrido. El robot
+frena aunque su pose sea buena, que es el comportamiento seguro. Si en la zona
+no hay nada conocido, con el tercio izquierdo del mapa borrado, el filtro
+llega bien hasta el borde y se pierde al entrar, con metros de error.
+
+Este experimento mostró además un defecto de la inyección de partículas al
+azar, que hasta entonces teníamos activa. Con las mesas borradas y la
+inyección activa el filtro se pierde en las cinco semillas, con 5,5 m de
+error RMS, y sin ella queda en los 5,3 cm de antes. La
+inyección reacciona a que el scan encaja peor, llena el mapa de partículas al
+azar y alguna cae en un falso encaje que le gana a la pose correcta. Con el
+mapa completo no cambia nada, así que estuvo activa en las corridas del robot
+sin que se notara. Después de este experimento la apagamos.
+
+\subsubsection*{5. \textquestiondown{}Qué fuente de información resulta más importante para la localización: la odometría o las mediciones del sensor? \textquestiondown{}Cómo cambia esto dependiendo de la situación?}
+
+El sensor. Con odometría sola el robot termina a 2,0 m de la referencia en
+57 m de laboratorio, y con el LIDAR queda a 4 cm. Además el filtro tolera una
+odometría mucho peor, porque multiplicar por 16 el ruido que le atribuimos
+no cambia el resultado.
+
+La odometría pasa a importar cuando el LIDAR informa poco
+(figura~\ref{fig:b_condiciones}). Con el campo de visión recortado a
+45\textdegree{} la distancia al SLAM sube de 4,0 a 6,7 cm, y con el alcance
+recortado a 2 m sube a 5,9 cm. En la simulación, que es un ambiente más grande
+y con menos detalle, el filtro se pierde con 20\textdegree{} de campo, y con
+2 m de alcance ni siquiera arranca, porque desde la partida ningún rayo llega
+a una pared. Cuando un scan queda así, sin nada que medir, el filtro lo saltea
+y la pose avanza solo con las ruedas hasta que vuelve a haber algo que ver. En el
+laboratorio el LIDAR real ya pierde un cuarto de sus rayos, que no vuelven por
+el vidrio y las superficies oscuras.
+
+\subsubsection*{6. \textquestiondown{}Cómo afecta la velocidad del robot a la precisión de la localización?}
+
+Dentro de lo que el robot puede hacer, no la afecta. Usar un scan de cada $k$
+equivale a ir $k$ veces más rápido con el mismo LIDAR, y el error no cambia
+hasta $k = 16$, que serían unos 5 m/s (figura~\ref{fig:b_condiciones}). En la
+simulación recién sube con $k = 32$, de 8,3 a 9,3 cm, y llega a 14,7 cm con
+$k = 64$, cuando el robot avanza varios metros entre dos scans. El robot
+navega a 0,2 m/s.
+
+Esa prueba no incluye un efecto real, que es la deformación del scan tomado en
+movimiento. Lo buscamos en el recorrido del laboratorio separando las
+actualizaciones según cómo se movía el robot. Avanzando derecho la distancia
+al SLAM es de 3,3 a 3,5 cm a cualquier velocidad entre 0,15 y 0,45 m/s. Girando a
+más de 0,3 rad/s sube a 4,8 cm. O sea que lo que cuesta es la velocidad de
+giro, lo mismo que encontramos para el mapa en la parte A, y el costo es de
+poco más de 1 cm.
+
+\subsubsection*{7. \textquestiondown{}Qué sucede si el mapa utilizado para localizar al robot contiene errores? \textquestiondown{}Cómo se propagan esos errores a la estimación de posición?}
+
+El filtro se ubica respecto del mapa, así que un error del mapa pasa a la
+pose, y la forma en que pasa depende del tipo de error
+(figura~\ref{fig:b_mapa}). Un error local se propaga localmente. Con un tramo
+de la pared de arriba corrido 20 cm la pose se aparta 13 cm cuando el robot
+pasa junto a esa pared y 5,5 cm en el resto del recorrido, porque las demás
+paredes siguen bien y la pose queda en un compromiso entre todas. Con la pared
+corrida 40 cm son 28 y 7,5 cm.
+
+Un error global se propaga entero. Con el mapa estirado un 2 \% la distancia a
+la referencia es de 13 cm RMS, y con un 5 \% de 31 cm, y crece con la
+distancia a la partida. El filtro no lo nota. En esas corridas la fracción del
+scan sin explicar llegó como máximo al 8 y al 21 \%, debajo del umbral de
+\code{LOST}, así que el robot navega convencido de una
+pose que es correcta en el mapa y equivocada en el mundo.
+
+\subsubsection*{8. \textquestiondown{}Cómo evaluaron cuantitativamente la calidad de la localización? \textquestiondown{}Qué métrica utilizaron y por qué?}
+
+En la simulación usamos el error RMS de posición y de ángulo contra la pose
+real, que es la medida directa. En el robot no hay pose real y usamos la
+distancia RMS a la trayectoria que el SLAM estimó con los mismos datos. Mide
+acuerdo y tiene un límite claro, porque los dos usan el mismo sensor y el
+mismo modelo y pueden coincidir estando los dos equivocados. La completamos
+con el resultado de punta a punta, que es cuántos objetivos alcanzó el
+navegador en el robot.
+
+Probamos una tercera medida que no necesita referencia, la distancia media de
+los puntos del scan a las paredes del mapa desde la pose estimada, y la
+descartamos como medida de exactitud. Con el filtro ya ubicado no sigue al
+error, con una correlación de 0,04 en la simulación y de 0,34 en el
+laboratorio. Mide cuánto se parece el mapa a lo que ve el LIDAR, no dónde
+está el robot. Su versión en forma de fracción sí sirve para lo que la
+usamos, que es separar ubicado de perdido.
+
+\subsubsection*{9. \textquestiondown{}Qué ocurre si se aumenta o disminuye la frecuencia con la que se actualiza la estimación de posición?}
+
+En un rango amplio, nada (figura~\ref{fig:b_condiciones}). Actualizando cada
+2 cm o cada 1,28 m de avance el error de la simulación queda entre 7,9 y
+8,3 cm y la distancia al SLAM en el laboratorio entre 3,9 y 4,1 cm. Entre dos
+actualizaciones la pose avanza con la odometría, que en 1 m deriva pocos
+centímetros, y un solo scan alcanza para corregirla.
+
+Actualizar más seguido no mejora y cuesta cómputo. Actualizar con el robot
+quieto es peor, porque cuenta la misma evidencia muchas veces, y por eso
+existe la compuerta de movimiento. Actualizar menos seguido deja crecer la
+deriva entre correcciones y retrasa la detección de \code{LOST}. Usamos 8 cm,
+que a 0,2 m/s son entre dos y tres actualizaciones por segundo.
+
+\subsubsection*{10. \textquestiondown{}El método de localización elegido podría funcionar con un mapa generado por otro algoritmo de SLAM? \textquestiondown{}Qué condiciones deberían cumplirse?}
+
+Sí, y lo probamos. Sobre el mismo tramo de la simulación, con el mapa del
+café que entrega la cátedra, hecho con otro SLAM, el error es de 11,5 cm RMS,
+y con el mapa de nuestro SLAM es de 5,8 cm. La diferencia es un corrimiento
+estable entre el mapa de la cátedra y el mundo simulado, no un problema del
+filtro.
+
+Las condiciones son que el mapa sea una grilla de ocupación con resolución y
+origen conocidos, que distinga libre, ocupado y desconocido, y que esté hecho
+con un LIDAR a la misma altura, porque a otra altura se ven otros objetos. La
+resolución importa poco. Con mapas de nuestro SLAM a 2,5 y a 10 cm por celda
+la distancia a la referencia fue de 6,5 y 6,6 cm. Buena parte de eso es la
+diferencia entre dos corridas del SLAM, que con la misma celda de 5 cm y otra
+semilla da 5,9 cm.
+
+\subsubsection*{11. \textquestiondown{}Qué diferencias observaron entre la localización en simulación y en el robot real? \textquestiondown{}A qué atribuyen esas diferencias?}
+
+La tabla~\ref{tab:b_sim_real} las resume. La primera diferencia es del
+sensor. El LIDAR simulado no tiene ruido y el mapa lo explica casi exacto, con
+0,1 cm de distancia media entre scan y pared, contra 1,2 cm en el
+laboratorio, donde hay ruido, vidrio y scans deformados por el giro. La
+segunda es de la odometría, que en la simulación tiene una deriva exagerada y
+en el robot es bastante mejor.
+
+La tercera es del ambiente y va en contra de lo esperable, porque el robot
+real se ubica con más facilidad. El laboratorio está lleno de muebles que
+hacen único a cada lugar, y el café es grande, simétrico y con poco detalle.
+Por eso en la simulación hay seis veces más clicks aceptados en una pose
+falsa, y el filtro se pierde con un LIDAR recortado que en el laboratorio
+todavía alcanza. La cuarta no es del algoritmo sino del transporte. En el
+robot los datos cruzan el wifi, y con la cámara publicando a 3 Hz el scan
+llegaba a 1,1 Hz en lugar de 7.
+
+\begin{table}[t]
+  \centering\small
+  \caption{Localización en la simulación y con datos del robot. El error de
+    la simulación es contra la pose real y el del laboratorio contra la
+    trayectoria del SLAM. Los clicks en pose falsa son sobre 540.}
+  \label{tab:b_sim_real}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    & Simulación & Laboratorio \\
+    \midrule
+    Recorrido [m] & 55 & 57 \\
+    Error RMS [cm] & 8,3 & 4,0 \\
+    Error máximo [cm] & 19 & 12 \\
+    Scan a pared [cm] & 0,1 & 1,2 \\
+    Rayos sin retorno [\%] & 24 & 27 \\
+    Odometría sola, final [m] & 7,6 & 2,0 \\
+    Clicks en pose falsa & 71 & 11 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection*{12. \textquestiondown{}Cómo afecta la calidad del mapa utilizado por el algoritmo de localización a la precisión de la estimación de posición?}
+
+El mapa es el piso del error, porque el filtro no puede ubicarse mejor de lo
+que el mapa representa al mundo. Lo medimos de dos formas
+(tabla~\ref{tab:b_calidad}). En la simulación localizamos sobre los seis mapas
+que nuestro SLAM hizo del café con distintas semillas. El error de la
+localización va de 8,3 a 16,2 cm según el mapa, cuando sobre un mismo mapa
+ningún parámetro del filtro lo movía más de 4 cm. Los mapas peores tienden a
+dar más error, aunque no en proporción, porque importa dónde está deformado el
+mapa y no solo cuánto.
+
+En el laboratorio degradamos el mapa final. Engrosar las paredes sube la
+distancia a la referencia de 4,0 a 8,9 cm con 20 cm de más por lado, porque
+la posición queda ambigua en ese ancho. Borrar celdas ocupadas al azar casi no
+cuesta, y con solo el 10 \% de las paredes la localización sigue a 5,9 cm,
+así que importa más que las paredes estén en su lugar que su densidad. El caso
+extremo es un mapa hecho sin \emph{scan matching} en el SLAM, que quedó
+deformado. Sobre ese mapa la localización converge sin avisar y queda a 62 cm
+de la referencia.
+
+\begin{table}[t]
+  \centering\small
+  \caption{Efecto del mapa sobre la localización. Arriba, la simulación sobre
+    mapas de nuestro SLAM con distinta semilla, ordenados por el error del
+    SLAM. Abajo, el recorrido del laboratorio sobre el mapa final degradado.}
+  \label{tab:b_calidad}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Mapa & Error RMS [cm] \\
+    \midrule
+    SLAM con 7,1 cm de error & 8,3 \\
+    SLAM con 11,0 cm & 10,9 \\
+    SLAM con 13,3 cm & 10,6 \\
+    SLAM con 16,9 cm & 12,6 \\
+    SLAM con 17,3 cm & 8,7 \\
+    SLAM con 17,5 cm & 16,2 \\
+    \midrule
+    Mapa final del laboratorio & 4,0 \\
+    Paredes 5 cm más gruesas por lado & 4,8 \\
+    Paredes 10 cm más gruesas & 6,1 \\
+    Paredes 20 cm más gruesas & 8,9 \\
+    Mitad de las celdas ocupadas & 3,8 \\
+    Una décima parte & 5,9 \\
+    Hecho sin \emph{scan matching} & 62,6 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\FloatBarrier
